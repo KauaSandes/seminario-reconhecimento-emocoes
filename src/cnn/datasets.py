@@ -5,7 +5,7 @@ converte os arrays para tensores, aplica aumento de dados e monta os loaders.
 
 Ordem das operações em cada imagem (uint8, 48x48):
 
-    degradação (src.common.degrade, só teste) -> [0, 1] -> aumento (só treino)
+    degradação (src.common.degrade, só val/teste) -> [0, 1] -> aumento (só treino)
     -> mode="small": 1x48x48
     -> mode="resnet": redimensiona para 224 (ou 112), repete o cinza em 3 canais,
        normalização do ImageNet
@@ -94,8 +94,8 @@ class FERDataset(Dataset):
         mode: "small" (1x48x48 em [0, 1]) ou "resnet" (3xSxS, normalização ImageNet).
         augment: espelhamento, rotação de ±10° e recorte com padding de 4 px. Só no treino.
         size: lado da entrada no modo "resnet" (224 padrão, 112 como opção).
-        degradation, level: degradação de teste (``src.common.degrade.LEVELS``); "none" ou None
-            desliga.
+        degradation, level: degradação de val/teste (``src.common.degrade.LEVELS``); "none" ou None
+            desliga. Nunca no treino.
         images, labels: arrays já carregados (evita carregar de novo); por padrão chama
             ``load_fer2013(split)``.
     """
@@ -107,8 +107,8 @@ class FERDataset(Dataset):
             raise ValueError(f"split deve ser um de {SPLITS}, não {split!r}")
         if augment and split != "train":
             raise ValueError("aumento de dados só no treino")
-        if degradation not in (None, "none") and split != "test":
-            raise ValueError("degradações só no teste (contrato, seção 5)")
+        if degradation not in (None, "none") and split == "train":
+            raise ValueError("degradações só em val/teste, nunca no treino")
         if images is None:
             images, labels, _ids = common_data.load_fer2013(split)
         images = np.asarray(images)
@@ -157,7 +157,7 @@ class Loaders(NamedTuple):
 def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4, seed: int = 42,
                  balance: str = "none", size: int | None = None, augment: bool = True,
                  degradation: str | None = None, level: float | int | None = None,
-                 splits: tuple[str, ...] = SPLITS, pin_memory: bool | None = None) -> Loaders:
+                 splits: tuple[str, ...] = ("train", "val"), pin_memory: bool | None = None) -> Loaders:
     """Monta os DataLoaders de treino, validação e teste.
 
     Args:
@@ -165,9 +165,9 @@ def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4
             (devolve ``class_weights`` para a perda). Os dois usam
             ``src.common.clean.class_weights`` e não devem ser combinados.
         augment: aumento de dados no treino (val e teste nunca têm).
-        degradation, level: aplicados só ao teste.
-        splits: quais loaders criar; os outros voltam como None (ex.: não carregar o teste
-            durante o desenvolvimento).
+        degradation, level: aplicados ao val e ao teste pedidos em ``splits``; nunca ao treino.
+        splits: quais loaders criar; os outros voltam como None. Padrão ("train", "val"):
+            o teste só é carregado se "test" for pedido explicitamente (usado uma vez por método).
     """
     if balance not in ("none", "sampler", "loss"):
         raise ValueError("balance deve ser 'none', 'sampler' ou 'loss'")
@@ -192,8 +192,7 @@ def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4
             out["train"] = DataLoader(ds, shuffle=True, generator=g, drop_last=True, **common)
     for split in ("val", "test"):
         if split in splits:
-            deg = (degradation, level) if split == "test" else (None, None)
-            ds = FERDataset(split, mode, augment=False, size=size, degradation=deg[0], level=deg[1], seed=seed)
+            ds = FERDataset(split, mode, augment=False, size=size, degradation=degradation, level=level, seed=seed)
             out[split] = DataLoader(ds, shuffle=False, **common)
 
     return Loaders(out["train"], out["val"], out["test"], weights if balance == "loss" else None)
