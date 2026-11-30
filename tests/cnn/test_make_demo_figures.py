@@ -10,6 +10,20 @@ from PIL import Image
 from scripts import make_demo_figures as mdf
 from src.cnn.models import build_model, save_checkpoint
 
+
+def patch_explain(monkeypatch, stub):
+    """Substitui src.cnn.explain pelo stub (None = import falha).
+
+    Troca também o atributo do pacote: depois que o explain.py real foi importado por
+    outro teste, ``from src.cnn import explain`` lê esse atributo antes do sys.modules.
+    """
+    import src.cnn
+    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    if stub is None:
+        monkeypatch.delattr(src.cnn, "explain", raising=False)
+    else:
+        monkeypatch.setattr(src.cnn, "explain", stub, raising=False)
+
 REPO = Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache"}
 
@@ -53,7 +67,7 @@ def stub_explain(monkeypatch):
         return np.linspace(0, 1, 48 * 48, dtype=np.float32).reshape(48, 48)
 
     stub.gradcam = gradcam
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    patch_explain(monkeypatch, stub)
     return calls
 
 
@@ -83,7 +97,7 @@ def test_all_with_explain_stub(tmp_path, ckpt, splits_seen, monkeypatch, capsys)
 
 
 def test_gradcam_skipped_without_explain(tmp_path, ckpt, splits_seen, monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", None)  # força ImportError
+    patch_explain(monkeypatch, None)  # força ImportError
     out = tmp_path / "saida"
     assert run(out, ckpt, "--only", "screens") == 0
     assert not (out / "demo_gradcam.png").exists()

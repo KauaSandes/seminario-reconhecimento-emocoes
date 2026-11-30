@@ -37,8 +37,10 @@ def main(argv=None):
 
     set_backbone_trainable(model, True)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
+    sched = engine.make_scheduler(args.scheduler, opt, args.epochs)
     r = engine.fit(model, loaders.train, loaders.val, criterion, opt, args.device, args.epochs,
-                   args.patience, scaler, max_batches=mb, start_epoch=args.head_epochs + 1)
+                   args.patience, scaler, max_batches=mb, start_epoch=args.head_epochs + 1,
+                   scheduler=sched)
     return engine.finish(args, model, NAME, args.size, loaders, scaler, r["best_epoch"],
                          r["best_val_loss"], history + r["history"], t0)
 

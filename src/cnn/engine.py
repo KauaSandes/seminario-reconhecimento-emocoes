@@ -69,15 +69,33 @@ def val_epoch(model, val_loader, criterion, device, amp, max_batches) -> tuple[f
     return loss, float((y == p).mean())
 
 
+def make_scheduler(name: str, optimizer, epochs: int):
+    """Agendador de lr: none, plateau (paciência 2 < parada antecipada) ou cosine."""
+    if name == "none":
+        return None
+    if name == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
+    if name == "cosine":
+        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    raise ValueError(f"agendador desconhecido: {name}")
+
+
 def fit(model, train_loader, val_loader, criterion, optimizer, device, epochs, patience, scaler=None,
-        log=print, max_batches=None, start_epoch=1) -> dict:
-    """Treina com parada antecipada pela perda de validação e restaura o melhor estado."""
+        log=print, max_batches=None, start_epoch=1, scheduler=None) -> dict:
+    """Treina com parada antecipada pela perda de validação e restaura o melhor estado.
+
+    ``scheduler`` (de ``make_scheduler``) avança após a validação; o lr de cada época vai no history."""
     history, best_loss, best_epoch, best_state, bad = [], float("inf"), start_epoch, None, 0
     for epoch in range(start_epoch, start_epoch + epochs):
         tl = train_one_epoch(model, train_loader, criterion, optimizer, device, scaler, max_batches)
         vl, va = val_epoch(model, val_loader, criterion, device, scaler is not None, max_batches)
-        history.append({"epoch": epoch, "train_loss": tl, "val_loss": vl, "val_acc": va})
-        log(f"epoca {epoch}: train_loss={tl:.4f} val_loss={vl:.4f} val_acc={va:.4f}")
+        lr = optimizer.param_groups[0]["lr"]  # lr usado nesta época, antes do step
+        history.append({"epoch": epoch, "train_loss": tl, "val_loss": vl, "val_acc": va, "lr": lr})
+        log(f"epoca {epoch}: train_loss={tl:.4f} val_loss={vl:.4f} val_acc={va:.4f} lr={lr:.2e}")
+        if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+            scheduler.step(vl)
+        elif scheduler is not None:
+            scheduler.step()
         if vl < best_loss:
             best_loss, best_epoch, bad = vl, epoch, 0
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -101,6 +119,7 @@ def make_parser(description: str, epochs: int, patience: int, lr: float) -> argp
     p.add_argument("--patience", type=int, default=patience)
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--lr", type=float, default=lr)
+    p.add_argument("--scheduler", choices=["none", "plateau", "cosine"], default="none")
     p.add_argument("--balance", choices=["none", "sampler", "loss"], default="none")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)
@@ -126,7 +145,7 @@ def finish(args, model, name, size, loaders, scaler, best_epoch, best_val_loss, 
     """Grava checkpoint, avalia no val e grava o JSON de métricas."""
     train_time = time.perf_counter() - t0
     save_checkpoint(f"{args.ckpt_dir}/{name}.pt", model, name=name, size=size, epoch=best_epoch,
-                    val_loss=best_val_loss, history=history, args=vars(args))
+                    val_loss=best_val_loss, history=history, args={**vars(args), "train_time_s": train_time})
     y, p, _, ms = predict(model, loaders.val, args.device, amp=scaler is not None,
                           max_batches=args.limit_batches)
     meta = {"method": name, "track": "cnn", "dataset": "fer2013", "split": "val", "degradation": "none",

@@ -1,0 +1,14 @@
+classe,tipo,olhos_sobrancelhas,nariz,boca
+raiva,acerto,0.0231,0.1094,0.0724
+raiva,erro,0.0,0.0027,0.0617
+nojo,erro,0.0,0.0684,0.0048
+medo,acerto,0.0,0.0,0.0
+medo,erro,0.1318,0.029,0.1012
+alegria,acerto,0.0,0.0029,0.0439
+alegria,erro,0.0019,0.0026,0.0681
+tristeza,acerto,0.0313,0.0819,0.0796
+tristeza,erro,0.0113,0.1338,0.0922
+surpresa,acerto,0.0,0.0,0.0
+surpresa,erro,0.3459,0.2995,0.226
+neutro,acerto,0.0,0.0144,0.1135
+neutro,erro,0.0,0.0621,0.0048
