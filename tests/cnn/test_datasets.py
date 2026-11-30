@@ -82,7 +82,8 @@ def test_rejects_bad_input():
 
 @pytest.mark.parametrize("mode,shape", [("small", (16, 1, 48, 48)), ("resnet", (16, 3, 112, 112))])
 def test_make_loaders_shapes(fake_data, mode, shape):
-    loaders = D.make_loaders(mode=mode, batch_size=16, num_workers=0, size=112 if mode == "resnet" else None)
+    loaders = D.make_loaders(mode=mode, batch_size=16, num_workers=0, size=112 if mode == "resnet" else None,
+                             splits=D.SPLITS)
     x, y = next(iter(loaders.train))
     assert x.shape == shape and y.shape == (16,)
     assert not loaders.val.dataset.augment and not loaders.test.dataset.augment
@@ -131,3 +132,11 @@ def test_workers_seeded(fake_data):
     loaders = D.make_loaders("small", batch_size=8, num_workers=2, splits=("train",), augment=True)
     x, y = next(iter(loaders.train))
     assert x.shape == (8, 1, 48, 48)
+
+
+def test_make_loaders_default_skips_test(fake_data):
+    loaders = D.make_loaders("small", num_workers=0)
+    assert loaders.test is None and loaders.train is not None and loaders.val is not None
+    only = D.make_loaders("small", num_workers=0, splits=("val", "test"))
+    assert only.train is None and only.val is not None and only.test is not None
+

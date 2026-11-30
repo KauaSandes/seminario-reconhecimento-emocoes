@@ -157,7 +157,7 @@ class Loaders(NamedTuple):
 def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4, seed: int = 42,
                  balance: str = "none", size: int | None = None, augment: bool = True,
                  degradation: str | None = None, level: float | int | None = None,
-                 splits: tuple[str, ...] = SPLITS, pin_memory: bool | None = None) -> Loaders:
+                 splits: tuple[str, ...] = ("train", "val"), pin_memory: bool | None = None) -> Loaders:
     """Monta os DataLoaders de treino, validação e teste.
 
     Args:
@@ -166,8 +166,8 @@ def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4
             ``src.common.clean.class_weights`` e não devem ser combinados.
         augment: aumento de dados no treino (val e teste nunca têm).
         degradation, level: aplicados só ao teste.
-        splits: quais loaders criar; os outros voltam como None (ex.: não carregar o teste
-            durante o desenvolvimento).
+        splits: quais loaders criar; os outros voltam como None. Padrão ("train", "val"):
+            o teste só é carregado se "test" for pedido explicitamente (usado uma vez por método).
     """
     if balance not in ("none", "sampler", "loss"):
         raise ValueError("balance deve ser 'none', 'sampler' ou 'loss'")
