@@ -28,7 +28,7 @@
 |---|---|
 | Base comum: download, limpeza, divisão, degradações e métricas (`src/common/`) | ✅ Pronta |
 | CNN do zero e ResNet-18 na FER-2013 | ✅ Treinadas (validação) |
-| Demo na webcam | 🟡 Implementada; falta testar com câmera de verdade e preparar para a apresentação |
+| Demo ao vivo (estabilidade, projetor, Grad-CAM, plano B) | 🟡 Pronta e testada com vídeo; falta o teste com câmera de verdade |
 | HOG + SVM linear e linhas de base | ✅ Prontos (branch `classic/hog-svm`) |
 | Gabor, LBP, DCT, k-NN e SVM RBF | ⏳ Semana 4 |
 | Balanceamento de classes, Grad-CAM e FFT2 dos filtros | ⏳ Semana 4 |
@@ -287,7 +287,10 @@ Os scripts de treino nunca carregam o teste. Os hiperparâmetros são escolhidos
 
 ### Demo ao vivo (apresentação final)
 
-Em preparação na semana 4 (Antonio): suavização das previsões, barras com as 7 probabilidades, tela cheia para o projetor, Grad-CAM do quadro congelado e vídeo gravado como plano B. A demo não grava nenhuma imagem em disco. O comando, as teclas e o checklist do dia vão entrar aqui.
+`.venv\Scripts\python -m src.cnn.webcam_demo --camera 1 --fullscreen` (plano B: `--video arquivo.mp4 --loop`). Viola-Jones, recorte 48×48, ResNet-18 com média móvel das probabilidades e barras das 7 emoções; abaixo de 40% de confiança mostra "incerto".
+Teclas: `q` sai, `espaço` congela e mostra o Grad-CAM, `m` alterna ResNet-18 / CNN do zero, `p` modo jogo.
+FPS: ResNet-18 17–20 e CNN do zero 32–34 em CPU (notebook com i7-1355U); GPU [PREENCHER: FPS na RTX 5060].
+A demo não grava nada em disco nem usa a rede. Checklist do dia e roteiro: [`docs/demo_checklist.md`](docs/demo_checklist.md).
 
 ## Resultados
 
