@@ -46,9 +46,10 @@ def test_no_augment_is_deterministic(fake_data):
     assert torch.equal(ds[5][0], ds[5][0])
 
 
-def test_degradation_only_on_test(fake_data):
+def test_degradation_not_on_train(fake_data):
     with pytest.raises(ValueError):
-        D.FERDataset("val", degradation="noise", level=10)
+        D.FERDataset("train", degradation="noise", level=10)
+    D.FERDataset("val", degradation="noise", level=10)  # permitido
     with pytest.raises(ValueError):
         D.FERDataset("test", degradation="jpeg", level=10)
     with pytest.raises(ValueError):  # nível fora de src.common.degrade.LEVELS
@@ -140,3 +141,13 @@ def test_make_loaders_default_skips_test(fake_data):
     only = D.make_loaders("small", num_workers=0, splits=("val", "test"))
     assert only.train is None and only.val is not None and only.test is not None
 
+
+def test_make_loaders_degrades_val_not_train(fake_data):
+    kw = dict(splits=("train", "val"), augment=False, num_workers=0)
+    deg = D.make_loaders("small", degradation="noise", level=10, **kw)
+    train0, _, _ = fake_fer2013("train")
+    val0, _, _ = fake_fer2013("val")
+    assert np.array_equal(deg.train.dataset.images, train0)
+    assert not np.array_equal(deg.val.dataset.images, val0)
+    clean = D.make_loaders("small", degradation="none", **kw)
+    assert np.array_equal(clean.val.dataset.images, val0)
