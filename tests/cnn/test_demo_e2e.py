@@ -14,6 +14,20 @@ from src.cnn import webcam_demo
 from src.cnn.models import build_model, save_checkpoint
 from src.cnn.webcam_demo import DemoApp, LoadedModel, build_parser, main, run
 
+
+def patch_explain(monkeypatch, stub):
+    """Substitui src.cnn.explain pelo stub (None = import falha).
+
+    Troca também o atributo do pacote: depois que o explain.py real foi importado por
+    outro teste, ``from src.cnn import explain`` lê esse atributo antes do sys.modules.
+    """
+    import src.cnn
+    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    if stub is None:
+        monkeypatch.delattr(src.cnn, "explain", raising=False)
+    else:
+        monkeypatch.setattr(src.cnn, "explain", stub, raising=False)
+
 N_FRAMES = 40
 REPO = Path(__file__).resolve().parents[2]
 
@@ -134,7 +148,7 @@ def test_freeze_gradcam_and_unfreeze(video, monkeypatch):
         return np.full((48, 48), 0.5, np.float32)
 
     stub = types.SimpleNamespace(gradcam=fake_gradcam, get_target_layer=lambda m: "layer")
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    patch_explain(monkeypatch, stub)
     recs = run(make_args(video, max_frames=25), models=[one("a", lambda k: onehot(2))],
                detector=scripted_detector(lambda i: [FACE]), keys={10: ord(" "), 20: ord(" ")}, clock=Clock())
     assert [r["frozen"] for r in recs] == [False] * 10 + [True] * 10 + [False] * 5
@@ -143,7 +157,7 @@ def test_freeze_gradcam_and_unfreeze(video, monkeypatch):
 
 
 def test_freeze_without_explain_does_not_break(video, monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", None)  # import falha
+    patch_explain(monkeypatch, None)  # import falha
     recs = run(make_args(video, max_frames=8), models=[one("a", lambda k: onehot(2))],
                detector=scripted_detector(lambda i: [FACE]), keys={3: ord(" ")}, clock=Clock())
     assert len(recs) == 8 and recs[5]["frozen"] and not recs[5]["gradcam"]
@@ -153,7 +167,7 @@ def test_freeze_without_explain_does_not_break(video, monkeypatch, capsys):
 def test_freeze_without_face(video, monkeypatch):
     stub = types.SimpleNamespace(gradcam=lambda *a, **k: pytest.fail("não deveria chamar"),
                                  get_target_layer=lambda m: None)
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    patch_explain(monkeypatch, stub)
     recs = run(make_args(video, max_frames=6), models=[one("a", lambda k: onehot(2))],
                detector=scripted_detector(lambda i: []), keys={2: ord(" ")}, clock=Clock())
     assert recs[3]["frozen"] and not recs[3]["gradcam"] and recs[3]["box"] is None
@@ -311,7 +325,7 @@ def test_privacy_with_real_face_classification_gradcam_and_game(face_video, tmp_
         return np.full((48, 48), 0.3, np.float32)
 
     stub = types.SimpleNamespace(gradcam=fake_gradcam, get_target_layer=lambda m: None)
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", stub)
+    patch_explain(monkeypatch, stub)
     cwd = tmp_path / "vazia"
     cwd.mkdir()
     monkeypatch.chdir(cwd)
@@ -337,7 +351,7 @@ def test_privacy_with_real_face_classification_gradcam_and_game(face_video, tmp_
 
 # ------------------------------------------------------------------ congelado, teclas
 def test_m_and_p_ignored_while_frozen(video, monkeypatch):
-    monkeypatch.setitem(sys.modules, "src.cnn.explain", None)
+    patch_explain(monkeypatch, None)
     models = [one("a", lambda k: onehot(0)), one("b", lambda k: onehot(1))]
     recs = run(make_args(video, max_frames=14), models=models, detector=scripted_detector(lambda i: [FACE]),
                keys={2: ord("p"), 5: ord(" "), 7: ord("m"), 9: ord("p"), 11: ord(" "), 12: ord("m")},
