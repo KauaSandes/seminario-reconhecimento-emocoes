@@ -141,6 +141,25 @@ def test_experiment_without_kdef(fake_data, tmp_path, monkeypatch):
     assert "test" not in calls
 
 
+def test_experiment_sampler_cosine_resnet_head(fake_data, fake_kdef, tmp_path, monkeypatch, capsys):
+    """Receita final do Kauã: sampler + cosine + fase da cabeça; fer_balance é pulada."""
+    calls: list = []
+    out = _run(["--kdef-root", str(fake_kdef), "--model", "resnet18", "--no-pretrained", "--size", "112",
+                "--balance", "sampler", "--scheduler", "cosine", "--head-epochs", "1", "--epochs", "2",
+                "--lr", "1e-4"], tmp_path, monkeypatch, calls)
+    recs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(out.glob("*.json"))]
+    assert len(recs) == 4
+    for rec in recs:
+        validate_record(rec)
+        assert rec["method"].startswith("resnet18_") and rec["method"].endswith("_sampler")
+    assert not any("fer_balance" in r["method"] for r in recs)
+    text = (out / "resumo.md").read_text(encoding="utf-8")
+    assert "balance=sampler" in text and "scheduler=cosine" in text and "fer_balance (pesos" in text
+    log = capsys.readouterr().out
+    assert "epoca 1 (cabeca)" in log and "epoca 2:" in log and "lr=1.00e-04" in log
+    assert "test" not in calls
+
+
 def test_cache_not_reused_when_root_or_file_changes(fake_kdef, tmp_path, fake_img):
     import shutil
     cache = tmp_path / "cache"
