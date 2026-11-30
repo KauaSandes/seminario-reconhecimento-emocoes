@@ -122,17 +122,17 @@ O que isso mostra:
 |---|---|---|
 | `--smooth` | 12 quadros | Dentro da faixa pedida (10 a 15). A 18 FPS, a média "esquece" em cerca de 0,7 s: reage a uma nova expressão sem tremer entre quadros. |
 | `--min-conf` | 0,40 | Valor pedido. Com 7 classes, o acaso dá 14%; abaixo de 40%, a segunda opção costuma estar perto da primeira. |
-| `--margin` | 0,1 (mantida) | Ver abaixo. |
+| `--margin` | 0,1 (medida) | Margem implícita da FER-2013, ver abaixo. |
 | `--detect-scale` / `--detect-every` | 0,5 / 1 | Seção 3. |
 | `--display-height` | 720 | Seção 3. |
 | hold / reset | 0,5 s / 1 s | Valores pedidos. |
 
 **Sobre a margem:**
-- A margem ficou em 0,1 **provisoriamente**: esta máquina não tem a FER-2013 baixada, então a comparação não pôde ser feita aqui.
-- O `demo_crops.py` foi feito para escolher a margem com um número, e não só no olho. Ele roda o mesmo Viola-Jones nas imagens da validação, ampliadas para 96×96, e mede a fração `f` do lado da imagem que a caixa do rosto ocupa.
-- Como a FER-2013 já vem recortada, a margem que reproduz esse enquadramento na câmera é `m = (1/f - 1) / 2`. Por exemplo, `f = 0,83` dá `m = 0,1`.
-- Para fechar a escolha, falta rodar `python -m src.cnn.demo_crops --video reserva.mp4 --show` na máquina com os dados. O comando imprime a mediana de `f` e a margem implícita, e mostra os recortes de 0,0, 0,1 e 0,2 ao lado de 20 imagens da validação.
-- Grave só a figura da validação (`--out`, padrão `reports/figures/demo_crops_fer2013_val.png`). Registre o valor aqui e, se mudar, o padrão em `demo_logic.DEFAULT_MARGIN`.
+- O `demo_crops.py` escolhe a margem com um número, e não só no olho. Ele roda o mesmo Viola-Jones nas imagens da validação, ampliadas para 96×96, e mede a fração `f` do lado da imagem que a caixa do rosto ocupa.
+- Como a FER-2013 já vem recortada, a margem que reproduz esse enquadramento na câmera é `m = (1/f - 1) / 2`.
+- **Medido em 29/11 na validação:** `f` tem mediana 0,833 (quartis 0,781 a 0,865), com rosto detectado em 1.951 das 3.589 imagens. Isso dá **margem implícita de 0,100**. A margem de 0,1 está confirmada e não precisou mudar.
+- Figura com 20 imagens da validação (sem rostos da equipe): [`reports/figures/demo_crops_fer2013_val.png`](figures/demo_crops_fer2013_val.png).
+- Falta só a conferência visual com a câmera, sem gravar: `python -m src.cnn.demo_crops --camera N --show`, no teste da seção 5.
 
 ## 5. Teste com câmera de verdade
 
@@ -168,7 +168,7 @@ Pelo pipeline do repositório (`.claude/skills/pipeline`):
 ## 7. Pendências
 
 1. **Teste com câmera de verdade** (seção 5) e ajuste de `--smooth`, `--min-conf` e `--margin`.
-2. **Margem medida na FER-2013** com `demo_crops.py`, na máquina com os dados (seção 4).
+2. ~~Margem medida na FER-2013~~: feito em 29/11, margem implícita de 0,100 (seção 4). Resta conferir os recortes da câmera com `--show`.
 3. **FPS na GPU** (RTX 5060): `python -m src.cnn.webcam_demo --video reserva.mp4 --headless --device cuda --max-frames 300`. O FPS médio aparece no fim.
 4. **Checkpoints finais:** quando `resnet18_final.pt` e `cnn_scratch_final.pt` estiverem no Drive, copiar para `checkpoints/`, rodar de novo e reajustar. Até lá, a demo usa os antigos e avisa.
 5. **`explain.py` do Kauã:** quando chegar à main, conferir o Grad-CAM real na demo (espaço). Só então fazer o merge de `cnn/demo` na main, como combinado.
