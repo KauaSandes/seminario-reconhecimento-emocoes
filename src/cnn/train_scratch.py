@@ -17,8 +17,9 @@ def main(argv=None):
     loaders, criterion, scaler = engine.setup(args, NAME)
     model = build_model(NAME).to(args.device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
+    sched = engine.make_scheduler(args.scheduler, opt, args.epochs)
     r = engine.fit(model, loaders.train, loaders.val, criterion, opt, args.device, args.epochs,
-                   args.patience, scaler, max_batches=args.limit_batches)
+                   args.patience, scaler, max_batches=args.limit_batches, scheduler=sched)
     return engine.finish(args, model, NAME, None, loaders, scaler, r["best_epoch"],
                          r["best_val_loss"], r["history"], t0)
 
