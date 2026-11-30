@@ -81,8 +81,8 @@
       361
     ]
   ],
-  "train_time_s": 343.6018399000004,
-  "inference_ms_per_img": 0.05258966285912992,
+  "train_time_s": 330.49671169999965,
+  "inference_ms_per_img": 0.05069657286358834,
   "seed": 42,
-  "git_commit": "282ccc4660800a755ec0c96420b508cd7a497530"
+  "git_commit": "6e977956796c99faa6e8f613f2b3bd3693875f0c"
 }
