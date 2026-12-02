@@ -51,8 +51,11 @@ class RepeatChannels(torch.nn.Module):
         return x.expand(self.channels, -1, -1).clone()
 
 
-def build_transform(mode: str, augment: bool, size: int | None = None) -> Callable[[np.ndarray], torch.Tensor]:
-    """Transformação de uma imagem uint8 2D para o tensor de entrada da rede."""
+def build_transform(mode: str, augment: bool, size: int | None = None,
+                    erasing: float = 0.0) -> Callable[[np.ndarray], torch.Tensor]:
+    """Transformação de uma imagem uint8 2D para o tensor de entrada da rede.
+
+    ``erasing``: probabilidade de RandomErasing (apaga um retângulo) no aumento; 0 desliga."""
     if mode not in MODES:
         raise ValueError(f"mode deve ser um de {MODES}, não {mode!r}")
     steps: list = [v2.ToImage(), v2.ToDtype(torch.float32, scale=True)]  # HxW uint8 -> 1xHxW em [0, 1]
@@ -62,6 +65,8 @@ def build_transform(mode: str, augment: bool, size: int | None = None) -> Callab
             v2.RandomRotation(degrees=10),
             v2.RandomCrop(48, padding=4),
         ]
+        if erasing > 0:
+            steps.append(v2.RandomErasing(p=erasing, scale=(0.02, 0.25)))
     if mode == "resnet":
         size = size or 224
         steps += [
@@ -102,7 +107,7 @@ class FERDataset(Dataset):
 
     def __init__(self, split: str, mode: str = "small", augment: bool = False, size: int | None = None,
                  degradation: str | None = None, level: float | int | None = None, seed: int = 42,
-                 images: np.ndarray | None = None, labels: np.ndarray | None = None):
+                 images: np.ndarray | None = None, labels: np.ndarray | None = None, erasing: float = 0.0):
         if split not in SPLITS:
             raise ValueError(f"split deve ser um de {SPLITS}, não {split!r}")
         if augment and split != "train":
@@ -123,7 +128,7 @@ class FERDataset(Dataset):
         self.split, self.mode, self.augment = split, mode, augment
         self.images = apply_degradation(images, degradation, level, seed)
         self.labels = torch.as_tensor(labels, dtype=torch.long)
-        self.transform = build_transform(mode, augment, size)
+        self.transform = build_transform(mode, augment, size, erasing)
 
     def __len__(self) -> int:
         return len(self.labels)
@@ -157,7 +162,8 @@ class Loaders(NamedTuple):
 def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4, seed: int = 42,
                  balance: str = "none", size: int | None = None, augment: bool = True,
                  degradation: str | None = None, level: float | int | None = None,
-                 splits: tuple[str, ...] = ("train", "val"), pin_memory: bool | None = None) -> Loaders:
+                 splits: tuple[str, ...] = ("train", "val"), pin_memory: bool | None = None,
+                 erasing: float = 0.0) -> Loaders:
     """Monta os DataLoaders de treino, validação e teste.
 
     Args:
@@ -180,7 +186,7 @@ def make_loaders(mode: str = "small", batch_size: int = 64, num_workers: int = 4
     weights = None
 
     if "train" in splits:
-        ds = FERDataset("train", mode, augment=augment, size=size, seed=seed)
+        ds = FERDataset("train", mode, augment=augment, size=size, seed=seed, erasing=erasing)
         g = torch.Generator().manual_seed(seed)
         if balance != "none":
             weights = class_weight_tensor(ds.labels)

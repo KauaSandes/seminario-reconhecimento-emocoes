@@ -151,3 +151,10 @@ def test_make_loaders_degrades_val_not_train(fake_data):
     assert not np.array_equal(deg.val.dataset.images, val0)
     clean = D.make_loaders("small", degradation="none", **kw)
     assert np.array_equal(clean.val.dataset.images, val0)
+
+
+def test_erasing_flag():
+    has = lambda t: any(isinstance(s, D.v2.RandomErasing) for s in t.transforms)
+    assert has(D.build_transform("resnet", augment=True, erasing=0.5))
+    assert not has(D.build_transform("resnet", augment=True))
+    assert not has(D.build_transform("resnet", augment=False, erasing=0.5))  # nunca fora do treino
