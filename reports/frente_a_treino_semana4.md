@@ -61,6 +61,20 @@ Os treinos seguiram estas regras:
 - **O cosine quase não age.** A parada antecipada corta o treino da ResNet por volta da época 12 a 14, com `T_max` de 30. Até ali o lr só caiu uns 20%. Com `sampler` ele ajudou um pouco (0,626 → 0,641). Sem balanceamento, atrapalhou um pouco.
 - **O `ResNet none/none` reproduziu exatamente o 0,6709 da semana 2.** Os treinos são determinísticos com a seed 42.
 
+**Extra: KDEF para o nojo** (rodado em 01/12, só validação). São os resultados que estão no branch `cnn/kdef-nojo`, em `reports/experiments/kdef_nojo_resnet18_sampler/`. A receita é a mesma do modelo final: ResNet-18 com `sampler` e `cosine`. Em todas as condições, a época foi escolhida pela perda de validação sem peso.
+
+| Condição | Imagens de treino | Nojos no treino | Acurácia | F1 macro | F1 nojo | Recall nojo | Precisão nojo |
+|---|---|---|---|---|---|---|---|
+| `fer` (receita final) | 26.911 | 350 | **0,660** | **0,641** | **0,628** | 0,571 | **0,696** |
+| `fer_kdef_di` (+ nojo do KDEF) | 27.319 | 758 | 0,645 | 0,622 | 0,585 | 0,643 | 0,537 |
+| `fer_kdef_all` (+ KDEF inteiro) | 29.497 | 758 | 0,641 | 0,621 | 0,585 | 0,643 | 0,537 |
+
+- **O KDEF não ajuda, e é um resultado negativo.** Ele sobe o recall do nojo (0,57 → 0,64), mas derruba a precisão (0,70 → 0,54). No saldo, o F1 do nojo cai 4 pontos e o F1 macro cai 2.
+- **A `fer` reproduziu exatamente o modelo final.** A comparação é justa.
+- **Explicação provável: diferença de domínio.** Em 48×48, o KDEF é mais escuro (média 90 contra 129), tem menos contraste (desvio 43 contra 65) e é muito menos nítido (variância do Laplaciano 591 contra 2.296). Com mais nojos posados e "fáceis", a rede passa a chamar de nojo rostos da FER-2013 que não são.
+- **Os modelos finais não mudam.** O `cnn/kdef-nojo` não foi mesclado: a decisão final é do Antonio.
+- **Coincidência a conferir:** as duas condições com KDEF deram exatamente os mesmos números no nojo (36 acertos em 56, 67 previstos). A acurácia geral delas é diferente, então não é a mesma execução, mas vale o Antonio conferir.
+
 **Origem dos modelos finais:**
 - O `resnet18_final.pt` **é** o checkpoint da execução `sampler/cosine` da tabela, copiado.
 - O `cnn_scratch_final.pt` **é** o da `none/none`.
@@ -144,7 +158,7 @@ python -m src.cnn.evaluate --checkpoint checkpoints/cnn_scratch_final.pt --split
 
 **Manuais** (não são para o Claude Code):
 1. Subir `checkpoints/cnn_scratch.pt`, `resnet18.pt`, `cnn_scratch_final.pt` e `resnet18_final.pt` para o Google Drive da equipe e pôr o link no README.
-2. Avisar o Antonio que o `explain.py` está na `main` (PR #3) e que os checkpoints finais estão no Drive, assim que subirem.
+2. Avisar o Antonio quando os checkpoints finais estiverem no Drive. O `explain.py` ele já integrou: a demo entrou na `main` em 30/11.
 
 **Para a Frente B:**
 3. Liberar `split == "val"` na checagem de degradação de `src/common/metrics.py` (`_check_meta`, linha 91), junto com a atualização da seção 5 do CLAUDE.md.
@@ -153,7 +167,7 @@ python -m src.cnn.evaluate --checkpoint checkpoints/cnn_scratch_final.pt --split
 
 **Da Frente A:**
 6. Decidir a camada alvo do Grad-CAM da CNN do zero (seção 3) junto com o Antonio, porque afeta a demo.
-7. **Extra do KDEF** (`docs/kdef_gpu_kaua.md`): não rodou, porque `data/raw/kdef/` não existe nesta máquina e o zip ainda precisa vir do Antonio. Com ele em mãos, é o comando do documento, no branch `cnn/kdef-nojo`.
+7. **Extra do KDEF:** já rodou (seção 2) e é resultado negativo. Falta o Antonio decidir o que fazer com o branch `cnn/kdef-nojo` e conferir a coincidência dos números do nojo.
 
 **Detalhes que ficaram:**
 8. Com `--balance loss`, a parada antecipada usa a perda de val ponderada. Isso não muda a escolha final, porque `loss` perdeu.
