@@ -26,7 +26,7 @@ A **FER-2013** (Goodfellow et al., 2015) tem 35.887 rostos 48×48 em cinza, já 
 
 **Comparação justa.** As duas frentes usam os mesmos dados, limpeza, degradações e métricas (`src/common/`). Os hiperparâmetros são escolhidos só na validação, e o teste é usado uma única vez por método, na avaliação final.
 
-**Redes (Frente A).** Uma `SmallCNN` (3 blocos convolucionais de 64, 128 e 256 canais, 3,5 M de parâmetros, entrada 48×48) e uma ResNet-18 com pesos do ImageNet (cinza repetido em 3 canais, 224×224; primeiro só a última camada, depois a rede inteira). Adam com parada antecipada pela perda de validação, aumento de dados (espelhamento, rotação de ±10°, recorte), precisão mista e seed 42. [PREENCHER: balanceamento e agendador dos modelos finais, se houver].
+**Redes (Frente A).** Uma `SmallCNN` (3 blocos convolucionais de 64, 128 e 256 canais, 3,5 M de parâmetros, entrada 48×48) e uma ResNet-18 com pesos do ImageNet (cinza repetido em 3 canais, 224×224; primeiro só a última camada, depois a rede inteira). Adam com parada antecipada pela perda de validação, aumento de dados (espelhamento, rotação de ±10°, recorte), precisão mista e seed 42. Na ResNet-18 final, amostragem balanceada por classe (`WeightedRandomSampler`) e agendador cosseno; na CNN do zero, nenhum dos dois, porque com a amostragem ela não convergiu.
 
 **Clássicos (Frente B).** Equalização de histograma e filtro gaussiano (Gonzalez; Woods, 2010); descritores HOG, Gabor (média e variância por filtro), LBP uniforme por blocos e DCT 2D (baixas frequências); SVM linear, SVM RBF com PCA e k-NN.
 
@@ -46,7 +46,7 @@ A **FER-2013** (Goodfellow et al., 2015) tem 35.887 rostos 48×48 em cinza, já 
 | DCT + [PREENCHER: classificador] | B | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] |
 | [PREENCHER: melhor descritor] + k-NN | B | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] |
 | CNN do zero (48×48) | A | [PREENCHER] | [PREENCHER] | 0,633 | 0,528 | 0,05 ms (GPU) |
-| **ResNet-18 (ImageNet, 224×224)** | A | [PREENCHER] | [PREENCHER] | **0,671** | **0,626** | 0,31 ms (GPU) |
+| **ResNet-18 (ImageNet, 224×224)** | A | [PREENCHER] | [PREENCHER] | **0,660** | **0,641** | 0,31 ms (GPU) |
 
 <img src="reports/figures/robustez_fer2013_test.png" width="480" alt="Robustez">
 
@@ -60,7 +60,17 @@ A **FER-2013** (Goodfellow et al., 2015) tem 35.887 rostos 48×48 em cinza, já 
 
 ## 5. Discussão
 
-Na validação, as redes ficam mais de 25 pontos de acurácia acima do melhor clássico testado até agora (HOG + SVM) [PREENCHER: confirmar no teste e comentar Gabor, LBP e DCT]. A transferência do ImageNet ajuda mesmo em cinza 48×48: a ResNet-18 ganha 3,8 pontos de acurácia e 0,10 de F1 macro sobre a CNN do zero. Nojo é a classe mais difícil (a CNN do zero nunca a prevê; a ResNet-18 acerta 18 de 56 na validação) [PREENCHER: efeito do balanceamento, se usado], e as confusões principais (medo ↔ tristeza, tristeza ↔ neutro, raiva ↔ tristeza) são expressões sutis em 48×48. Robustez: [PREENCHER: qual abordagem degrada menos e com qual degradação, ligando com ruído e amostragem (labs le03 e le04)]. Filtros aprendidos × Gabor: [PREENCHER: o espectro dos filtros da primeira camada parece com o banco de Gabor?].
+Na validação, as redes ficam mais de 25 pontos de acurácia acima do melhor clássico testado até agora (HOG + SVM) [PREENCHER: confirmar no teste e comentar Gabor, LBP e DCT]. A transferência do ImageNet ajuda mesmo em cinza 48×48: a ResNet-18 ganha 2,7 pontos de acurácia e 0,11 de F1 macro sobre a CNN do zero. Nojo é a classe mais difícil (a CNN do zero nunca a prevê; a ResNet-18 acerta 32 de 56 na validação), e as confusões principais (medo ↔ tristeza, tristeza ↔ neutro, raiva ↔ tristeza) são expressões sutis em 48×48. Robustez: [PREENCHER: qual abordagem degrada menos e com qual degradação, ligando com ruído e amostragem (labs le03 e le04)]. Filtros aprendidos × Gabor: [PREENCHER: o espectro dos filtros da primeira camada parece com o banco de Gabor?].
+
+**Nojo.** A amostragem balanceada subiu o F1 do nojo da ResNet-18 de 0,45 para 0,63 (pesos na perda pioraram tudo). Acrescentar as fotos posadas do KDEF (Lundqvist; Flykt; Öhman, 1998) piorou (Tabela 2): a rede acha mais nojos, mas erra mais, provavelmente pela diferença de domínio (KDEF mais escuro e menos nítido em 48×48). O modelo final usa só a FER-2013 ([experimento](https://github.com/KauaSandes/seminario-reconhecimento-emocoes/tree/cnn/kdef-nojo/reports/experiments/kdef_nojo_resnet18_sampler)).
+
+**Tabela 2.** ResNet-18 com amostragem balanceada, validação da FER-2013.
+
+| Treino | Acurácia | F1 macro | F1 nojo | Recall / precisão nojo |
+|---|---|---|---|---|
+| **FER-2013 (final)** | **0,660** | **0,641** | **0,63** | 0,57 / **0,70** |
+| + nojo do KDEF | 0,645 | 0,622 | 0,59 | 0,64 / 0,54 |
+| + KDEF inteiro | 0,641 | 0,621 | 0,59 | 0,64 / 0,54 |
 
 ### 5.1 Objetivos propostos × alcançados
 
@@ -77,7 +87,7 @@ Na validação, as redes ficam mais de 25 pontos de acurácia acima do melhor cl
 
 | Trabalho | Base | Método | Acurácia reportada | Nosso número comparável |
 |---|---|---|---|---|
-| Goodfellow et al. (2015) | FER-2013 | humanos | ≈ 65% | ResNet-18: [PREENCHER: teste] (val. 67,1%) |
+| Goodfellow et al. (2015) | FER-2013 | humanos | ≈ 65% | ResNet-18: [PREENCHER: teste] (val. 66,0%) |
 | Goodfellow et al. (2015) | FER-2013 (teste) | vencedor da competição | 71,2% [CONFERIR] | ResNet-18: [PREENCHER: teste] |
 | Khaireddin e Chen (2021) | FER-2013 (teste) | VGG ajustada | 73,3% | ResNet-18: [PREENCHER: teste]; CNN do zero: [PREENCHER: teste] |
 | Shan et al. (2009) | Cohn-Kanade (posada, controlada) | LBP + SVM | [CONFERIR no artigo] | LBP + [PREENCHER] na FER-2013: [PREENCHER] |
@@ -108,6 +118,8 @@ KHAIREDDIN, Y.; CHEN, Z. Facial emotion recognition: state of the art performanc
 LI, S.; DENG, W. Deep facial expression recognition: a survey. **IEEE Transactions on Affective Computing**, v. 13, n. 3, p. 1195–1215, 2022.
 
 LUCEY, P. et al. The Extended Cohn-Kanade Dataset (CK+): a complete dataset for action unit and emotion-specified expression. In: IEEE CVPR WORKSHOPS, 2010. **Proceedings** [...]. p. 94–101.
+
+LUNDQVIST, D.; FLYKT, A.; ÖHMAN, A. **The Karolinska Directed Emotional Faces – KDEF**. CD-ROM. Stockholm: Karolinska Institutet, Department of Clinical Neuroscience, Psychology section, 1998. ISBN 91-630-7164-9.
 
 LYONS, M. et al. Coding facial expressions with Gabor wavelets. In: IEEE INTERNATIONAL CONFERENCE ON AUTOMATIC FACE AND GESTURE RECOGNITION, 3., 1998. **Proceedings** [...]. p. 200–205.
 
