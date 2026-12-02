@@ -85,10 +85,12 @@ def make_scheduler(name: str, optimizer, epochs: int):
 
 
 def fit(model, train_loader, val_loader, criterion, optimizer, device, epochs, patience, scaler=None,
-        log=print, max_batches=None, start_epoch=1, scheduler=None) -> dict:
+        log=print, max_batches=None, start_epoch=1, scheduler=None, keep_last=False) -> dict:
     """Treina com parada antecipada pela perda de validação e restaura o melhor estado.
 
-    ``scheduler`` (de ``make_scheduler``) avança após a validação; o lr de cada época vai no history."""
+    ``scheduler`` (de ``make_scheduler``) avança após a validação; o lr de cada época vai no history.
+    ``keep_last``: sem parada antecipada, fica com o estado da última época (receita de cosine até lr≈0;
+    com label smoothing a perda de val estabiliza enquanto a acurácia ainda sobe)."""
     history, best_loss, best_epoch, best_state, bad = [], float("inf"), start_epoch, None, 0
     for epoch in range(start_epoch, start_epoch + epochs):
         tl = train_one_epoch(model, train_loader, criterion, optimizer, device, scaler, max_batches)
@@ -100,6 +102,9 @@ def fit(model, train_loader, val_loader, criterion, optimizer, device, epochs, p
             scheduler.step(vl)
         elif scheduler is not None:
             scheduler.step()
+        if keep_last:
+            best_loss, best_epoch, best_state = vl, epoch, None
+            continue
         if vl < best_loss:
             best_loss, best_epoch, bad = vl, epoch, 0
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -108,6 +113,10 @@ def fit(model, train_loader, val_loader, criterion, optimizer, device, epochs, p
             if bad >= patience:
                 log(f"parada antecipada na epoca {epoch}")
                 break
+    if keep_last:
+        if not np.isfinite(best_loss):
+            raise RuntimeError("treino divergiu: perda de validação não finita na última época")
+        return {"best_epoch": best_epoch, "best_val_loss": best_loss, "history": history}
     if best_state is None:
         raise RuntimeError("treino divergiu: perda de validação não finita em todas as épocas; "
                            "reduza --lr ou use --no-amp")
@@ -126,6 +135,7 @@ def make_parser(description: str, epochs: int, patience: int, lr: float) -> argp
     p.add_argument("--scheduler", choices=["none", "plateau", "cosine"], default="none")
     p.add_argument("--balance", choices=["none", "sampler", "loss"], default="none")
     p.add_argument("--label-smoothing", type=float, default=0.0)
+    p.add_argument("--keep-last", action="store_true", help="sem parada antecipada; fica com a última época")
     p.add_argument("--erasing", type=float, default=0.0, help="prob. de RandomErasing no treino")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)

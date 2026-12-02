@@ -126,3 +126,11 @@ def test_predict_tta_matches_flip_average(fake_data):
     with torch.no_grad():
         avg = (model(x).softmax(1) + model(torch.flip(x, dims=[3])).softmax(1)) / 2
     assert (p[:len(x)] == avg.argmax(1).numpy()).all() and loss is not None and loss > 0
+
+
+def test_fit_keep_last_runs_all_epochs(fake_data):
+    model = _linear()
+    loaders, opt, crit = _setup(0.0, model)  # lr=0: a perda nunca melhora, mas keep_last não para cedo
+    r = engine.fit(model, loaders.train, loaders.val, crit, opt, "cpu", epochs=4, patience=1,
+                   max_batches=1, log=lambda *_: None, keep_last=True)
+    assert len(r["history"]) == 4 and r["best_epoch"] == 4
