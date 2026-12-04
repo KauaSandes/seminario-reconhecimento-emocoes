@@ -81,8 +81,8 @@
       0
     ]
   ],
-  "train_time_s": 0.00012039998546242714,
+  "train_time_s": 0.0003227999550290406,
   "inference_ms_per_img": 0.0,
   "seed": 42,
-  "git_commit": "a2152abbe4d6c02f2bed3cb448d094e9cf95f623"
+  "git_commit": "93d1b82c8998de10731697daf1722118a12c4ff7+dirty"
 }
