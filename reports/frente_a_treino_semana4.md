@@ -15,6 +15,50 @@ Os `*_final.pt` foram trocados pelos da rodada [`melhorias70`](experiments/melho
 - **Troca na robustez:** a ResNet-18 nova é melhor na imagem limpa, mas perde de 1 a 6,5 pontos sob as degradações (ruído 10: 0,525 → 0,488; desfoque 5: 0,443 → 0,378; resolução 24: 0,442 → 0,393). A CNN do zero melhorou em quase todas as condições. As figuras e `reports/figures/robustez_val_tabela.md` já são dos modelos novos; a tabela escrita na seção 5 ficou com os números antigos, para comparação (também no commit `4f6ceae`).
 - **Grad-CAM e espectros dos filtros** também foram refeitos com os modelos novos. O texto das seções abaixo descreve a rodada de 30/11.
 
+## Recall e F1 por classe (val), para escolher o modelo da demo
+
+Na demo os voluntários tentam as 7 emoções, então o que pesa é acertar **raiva, nojo e medo** (em negrito), não só a acurácia. Todos os checkpoints foram carregados com `src.cnn.models.load_checkpoint`, como a demo faz. Val com 3.589 imagens; nojo tem só 56, então 0,02 de recall é 1 imagem.
+
+**Recall** (fração de cada emoção que o modelo acerta; última coluna = acurácia):
+
+| Modelo | raiva | nojo | medo | alegria | tristeza | surpresa | neutro | acurácia |
+|---|---|---|---|---|---|---|---|---|
+| ResNet-18 semana 4 (`semana4/resnet18_final.pt`) | **0,67** | **0,57** | **0,38** | 0,80 | 0,53 | 0,86 | 0,70 | 0,66 |
+| **ResNet-18 nova, sampler** (`resnet18_final.pt`) | **0,68** | **0,54** | **0,52** | 0,84 | 0,57 | 0,83 | 0,63 | 0,68 |
+| ResNet-18 nova, sampler + TTA | **0,67** | **0,55** | **0,53** | 0,85 | 0,58 | 0,83 | 0,64 | 0,69 |
+| ResNet-18 nova, sem balanceamento | **0,67** | **0,46** | **0,50** | 0,88 | 0,59 | 0,79 | 0,67 | 0,69 |
+| CNN do zero nova (`cnn_scratch_final.pt`) | **0,62** | **0,00** | **0,33** | 0,88 | 0,64 | 0,76 | 0,65 | 0,66 |
+| Ensemble (2 ResNets + CNN) + TTA | **0,68** | **0,46** | **0,50** | 0,88 | 0,60 | 0,84 | 0,68 | 0,71 |
+
+**F1** (última coluna = F1 macro):
+
+| Modelo | raiva | nojo | medo | alegria | tristeza | surpresa | neutro | F1 macro |
+|---|---|---|---|---|---|---|---|---|
+| ResNet-18 semana 4 (`semana4/resnet18_final.pt`) | **0,59** | **0,63** | **0,47** | 0,84 | 0,56 | 0,79 | 0,61 | 0,64 |
+| **ResNet-18 nova, sampler** (`resnet18_final.pt`) | **0,63** | **0,61** | **0,53** | 0,87 | 0,58 | 0,79 | 0,63 | 0,66 |
+| ResNet-18 nova, sampler + TTA | **0,62** | **0,63** | **0,55** | 0,88 | 0,60 | 0,80 | 0,64 | 0,67 |
+| ResNet-18 nova, sem balanceamento | **0,63** | **0,60** | **0,54** | 0,88 | 0,58 | 0,79 | 0,65 | 0,67 |
+| CNN do zero nova (`cnn_scratch_final.pt`) | **0,61** | **0,00** | **0,40** | 0,87 | 0,57 | 0,79 | 0,63 | 0,55 |
+| Ensemble (2 ResNets + CNN) + TTA | **0,65** | **0,60** | **0,55** | 0,88 | 0,60 | 0,82 | 0,66 | 0,68 |
+
+- **A ResNet nova com sampler é a melhor para a demo.** Em relação à semana 4, o recall do **medo sobe de 0,38 para 0,52** (+14 pontos, cerca de 70 imagens a mais), a raiva fica igual (0,67 → 0,68) e o nojo cai 0,03 (2 imagens de 56).
+- **Sem balanceamento**, a ResNet nova tem a mesma acurácia, mas o nojo cai para 0,46. Na demo isso pesa mais que a acurácia.
+- **O ensemble e o TTA não ajudam nas classes difíceis:** o ensemble ganha acurácia em alegria, neutro e surpresa, mas o nojo cai para 0,46 (puxado pela CNN, que nunca prevê nojo). Não vale levar para a demo, ainda mais na CPU.
+- **A CNN do zero nova** acerta 0 de nojo e só 0,33 de medo. Serve como contraponto na tecla `m`, não como modelo principal.
+
+**Confiança e `--min-conf`** (fração do val em que a maior probabilidade fica abaixo do limiar, isto é, onde a demo mostraria "incerto" num quadro isolado):
+
+| Modelo | confiança mediana | < 0,40 | < 0,35 | < 0,30 |
+|---|---|---|---|---|
+| ResNet-18 semana 4 (`semana4/resnet18_final.pt`) | 0,80 | 6% | 2% | 1% |
+| **ResNet-18 nova, sampler** (`resnet18_final.pt`) | 0,73 | 9% | 4% | 1% |
+| CNN do zero nova (`cnn_scratch_final.pt`) | 0,56 | 23% | 14% | 5% |
+| CNN do zero semana 4 | 0,66 | 15% | 7% | 2% |
+
+O label smoothing deixa a ResNet nova um pouco menos confiante (mediana 0,73 contra 0,80). Com `--min-conf 0.35`, ela fica com 4% de "incerto", menos que a ResNet da semana 4 com o 0,40 padrão (6%). A CNN nova é bem menos confiante (23% abaixo de 0,40). Na webcam, a média móvel entre quadros (`--smooth`) baixa um pouco o pico, então o valor final se confirma ao vivo.
+
+**FPS na GPU (RTX 5060),** com o mesmo método da seção 3 do relatório da demo (vídeo sintético 640×480 de 300 quadros com a astronauta do `skimage`, `--headless --max-frames 300`, duas rodadas): **ResNet-18 nova 53,8 FPS, CNN do zero nova 63,6 FPS.** Ao vivo com a webcam (03/12) foram 31 FPS, limitados pela própria câmera (cerca de 30 FPS).
+
 ## Resumo
 
 | Modelo final | Configuração | Acurácia (val) | F1 macro (val) | F1 do nojo |
