@@ -88,8 +88,8 @@ def _check_meta(meta: dict) -> dict:
             raise ValueError(f"{key} deve ser um de {allowed}, não {out[key]!r}")
     out["level"] = _as_int_level(out["level"])
     validate_level(out["degradation"], out["level"])
-    if out["degradation"] != "none" and out["split"] != "test":
-        raise ValueError("degradações são aplicadas só no teste (contrato, seção 5)")
+    if out["degradation"] != "none" and out["split"] == "train":
+        raise ValueError("degradações nunca entram no treino, só na validação e no teste (contrato, seção 5)")
     for key in ("train_time_s", "inference_ms_per_img"):
         value = float(out[key])
         if not math.isfinite(value) or value < 0:

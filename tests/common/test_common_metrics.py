@@ -56,7 +56,7 @@ def test_git_commit_format():
     {"dataset": "jaffe"},
     {"split": "validation"},
     {"degradation": "noise", "level": 7},               # nível fora de LEVELS
-    {"degradation": "blur", "level": 3},                # degradação fora do teste
+    {"degradation": "blur", "level": 3, "split": "train"},  # degradação no treino
     {"method": "hog svm"},                              # nome com espaço vira arquivo ruim
     {"train_time_s": -1},
 ])
@@ -87,3 +87,8 @@ def test_save_rejects_tampered_record(tmp_path):
         metrics.save_results({**rec, "extra": 1}, tmp_path)
     with pytest.raises(ValueError):
         metrics.save_results({**rec, "f1_per_class": [0.0] * 6}, tmp_path)
+
+
+def test_degradation_is_accepted_on_val_for_the_robustness_comparison():
+    rec = metrics.evaluate([0, 1], [0, 1], {**META, "split": "val", "degradation": "noise", "level": 10})
+    assert rec["split"] == "val" and rec["degradation"] == "noise"

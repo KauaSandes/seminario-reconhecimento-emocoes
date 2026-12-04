@@ -1,6 +1,6 @@
 """Degradações para os testes de robustez (contrato, CLAUDE.md seção 5).
 
-As degradações são aplicadas **só no teste**, e as duas frentes usam exatamente estas
+As degradações são aplicadas **só na validação e no teste** (nunca no treino), e as duas frentes usam exatamente estas
 funções. Para um conjunto inteiro, use ``apply_degradation``: ela usa um único gerador
 com a semente fixa, então o ruído muda de imagem para imagem e sai idêntico nas duas
 frentes.

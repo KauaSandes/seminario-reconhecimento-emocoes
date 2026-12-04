@@ -11,7 +11,6 @@ N_DEG = sum(len(degrade.LEVELS[k]) for k in degrade.LEVELS if k != "none")
 
 # src/common/metrics.py ainda recusa degradação com split "val" (só aceita "test"); strict=True
 # avisa quando a Frente B liberar, para tirar a marca.
-val_degraded = pytest.mark.xfail(raises=ValueError, strict=True, reason="common.metrics só aceita degradação no teste")
 
 
 def make_ckpt(tmp_path, name="cnn_scratch", size=None, args=None):
@@ -39,13 +38,11 @@ def test_resnet_mode_and_record(fake_data, tmp_path):
     assert recs[0]["method"] == "resnet18" and recs[0]["track"] == "cnn" and len(files) == N_DEG + 1
 
 
-@val_degraded
 def test_val_single_degradation(fake_data, tmp_path):
     recs, _ = run(tmp_path, make_ckpt(tmp_path), "--degradation", "noise", "--level", "10")
     assert (recs[0]["degradation"], recs[0]["level"]) == ("noise", 10)
 
 
-@val_degraded
 def test_val_all_degradations(fake_data, tmp_path):
     recs, files = run(tmp_path, make_ckpt(tmp_path), "--all-degradations")
     assert len(files) == N_DEG == len(recs)

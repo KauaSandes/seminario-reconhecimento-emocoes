@@ -59,7 +59,7 @@ Fase 3 (comum)    Métricas (acurácia, F1, matriz) → Robustez (ruído, desfoq
 ## 5. Contrato entre as frentes (o que garante uma comparação justa)
 
 1. Os dados vêm **só** de `src/common/data.py` (`load_fer2013(split)` e `load_ckplus(fold)`), já limpos e divididos.
-2. As degradações vêm **só** de `src/common/degrade.py`: `add_gaussian_noise(img, sigma)` com σ ∈ {5, 10, 20}, `gaussian_blur(img, ksize)` com ksize ∈ {3, 5, 7} e `downsample(img, size)` para 24 e 12 px, voltando a 48 px. As degradações são aplicadas **só no teste**.
+2. As degradações vêm **só** de `src/common/degrade.py`: `add_gaussian_noise(img, sigma)` com σ ∈ {5, 10, 20}, `gaussian_blur(img, ksize)` com ksize ∈ {3, 5, 7} e `downsample(img, size)` para 24 e 12 px, voltando a 48 px. As degradações são aplicadas **só na validação e no teste**, nunca no treino. A validação degradada serve para comparar a robustez das frentes durante o desenvolvimento; o teste degradado entra uma única vez, na avaliação final.
 3. As métricas vêm **só** de `src/common/metrics.py`, e cada execução grava um JSON em `results/`:
    ```json
    {"method": "resnet18", "track": "cnn", "dataset": "fer2013", "split": "test",
