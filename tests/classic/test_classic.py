@@ -46,7 +46,10 @@ def test_feature_shapes():
 
 @pytest.mark.parametrize("extra,method", [(["--model", "majority"], "majority"),
                                           (["--features", "hog", "--C", "0.1"], "hog_linearsvc"),
-                                          (["--features", "pixels", "--C", "0.1"], "pixels_linearsvc")])
+                                          (["--features", "pixels", "--C", "0.1"], "pixels_linearsvc"),
+                                          (["--features", "gabor", "--model", "knn"], "gabor_knn"),
+                                          (["--features", "lbp", "--model", "knn"], "lbp_knn"),
+                                          (["--features", "dct", "--model", "rbfsvc"], "dct_rbfsvc")])
 def test_end_to_end_writes_val_json_and_never_loads_test(fer, tmp_path, monkeypatch, extra, method):
     loaded = []
     real = data.load_fer2013
@@ -57,10 +60,15 @@ def test_end_to_end_writes_val_json_and_never_loads_test(fer, tmp_path, monkeypa
 
     monkeypatch.setattr(data, "load_fer2013", spy)
     out = tmp_path / "results"
-    assert train_classic.main([*fer, *extra, "--results-dir", str(out)]) == 0
+    logs = tmp_path / "logs"
+    assert train_classic.main([*fer, *extra, "--results-dir", str(out), "--log-dir", str(logs)]) == 0
     assert "test" not in loaded and set(loaded) == {"train", "val"}
     files = list(out.glob("*.json"))
     assert [f.name for f in files] == [f"{method}_fer2013_val_none_0.json"]
     rec = json.loads(files[0].read_text(encoding="utf-8"))
     validate_record(rec)
     assert rec["split"] == "val"
+    if method != "majority":  # os hiperparâmetros escolhidos ficam gravados para a avaliação final
+        log = json.loads((logs / f"{method}.json").read_text(encoding="utf-8"))
+        assert log["best"] in [t["params"] for t in log["tried"]]
+        assert max(t["f1_macro"] for t in log["tried"]) == rec["f1_macro"]
