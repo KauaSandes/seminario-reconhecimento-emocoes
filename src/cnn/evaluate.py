@@ -4,7 +4,8 @@
     python -m src.cnn.evaluate --checkpoint ... --all-degradations                        # val, todos os níveis
     python -m src.cnn.evaluate --checkpoint ... --split test --i-know-this-is-the-final-test
 
-``--split val`` exige degradação (limpo sobrescreveria o JSON do treino).
+``--split val`` exige degradação (limpo sobrescreveria o JSON do treino), exceto com ``--tta``.
+``--tta`` (média com a imagem espelhada) grava como método ``<nome>_tta``.
 O teste é usado uma única vez por método: ``--split test`` sempre roda o teste limpo e todos
 os níveis de degradação de uma vez. Dados, degradações e métricas vêm de ``src.common``.
 """
@@ -36,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--level", type=int)
     p.add_argument("--all-degradations", action="store_true")
     p.add_argument("--i-know-this-is-the-final-test", action="store_true")
+    p.add_argument("--tta", action="store_true", help="média com a imagem espelhada; método <nome>_tta")
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)
@@ -58,8 +60,8 @@ def main(argv=None) -> list[dict]:
             parser.error("--split test exige --i-know-this-is-the-final-test (teste usado uma única vez)")
         if args.degradation or args.all_degradations:
             parser.error("--split test sempre roda o teste limpo + todos os níveis; não use --degradation/--all-degradations")
-    elif not (args.degradation or args.all_degradations):
-        parser.error("--split val exige --degradation/--level ou --all-degradations: o val limpo já vem do treino")
+    elif not (args.degradation or args.all_degradations or args.tta):
+        parser.error("--split val exige --degradation/--level, --all-degradations ou --tta: o val limpo já vem do treino")
     if args.split == "val" and args.i_know_this_is_the_final_test:
         parser.error("--i-know-this-is-the-final-test só vale com --split test")
     if args.degradation:
@@ -83,8 +85,9 @@ def main(argv=None) -> list[dict]:
         loaders = make_loaders(ckpt["mode"], args.batch_size, args.workers, args.seed, size=ckpt["size"],
                                augment=False, degradation=kind, level=level, splits=(args.split,))
         y, p, _, ms = predict(model, getattr(loaders, args.split), args.device, amp=amp,
-                              max_batches=args.limit_batches)
-        rec = evaluate(y, p, {"method": ckpt["name"], "track": "cnn", "dataset": "fer2013", "split": args.split,
+                              max_batches=args.limit_batches, tta=args.tta)
+        method = f"{ckpt['name']}_tta" if args.tta else ckpt["name"]
+        rec = evaluate(y, p, {"method": method, "track": "cnn", "dataset": "fer2013", "split": args.split,
                               "degradation": kind, "level": level,
                               "train_time_s": float(ckpt["args"].get("train_time_s", 0.0)),
                               "inference_ms_per_img": ms, "seed": args.seed})

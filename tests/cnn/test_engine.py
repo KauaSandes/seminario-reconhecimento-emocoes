@@ -108,3 +108,29 @@ def test_checkpoint_train_time_and_scheduler(fake_data, tmp_path):
     _, ckpt = load_checkpoint(tmp_path / "ck" / "cnn_scratch.pt")
     assert isinstance(ckpt["args"]["train_time_s"], float) and ckpt["args"]["train_time_s"] > 0
     assert ckpt["args"]["scheduler"] == "cosine"
+
+
+def test_label_smoothing_and_erasing_flags(fake_data, tmp_path):
+    main_scratch(COMMON + ["--label-smoothing", "0.1", "--erasing", "0.5", "--ckpt-dir", str(tmp_path / "ck"),
+                           "--results-dir", str(tmp_path / "res")])
+    _, ckpt = load_checkpoint(tmp_path / "ck" / "cnn_scratch.pt")
+    assert (ckpt["args"]["label_smoothing"], ckpt["args"]["erasing"]) == (0.1, 0.5)
+
+
+def test_predict_tta_matches_flip_average(fake_data):
+    torch.manual_seed(0)
+    model = nn.Sequential(nn.Flatten(), nn.Linear(48 * 48, 7))
+    loader = make_loaders("small", 8, 0, 42, splits=("val",)).val
+    y, p, loss, _ = engine.predict(model, loader, "cpu", nn.CrossEntropyLoss(), tta=True)
+    x, _ = next(iter(loader))
+    with torch.no_grad():
+        avg = (model(x).softmax(1) + model(torch.flip(x, dims=[3])).softmax(1)) / 2
+    assert (p[:len(x)] == avg.argmax(1).numpy()).all() and loss is not None and loss > 0
+
+
+def test_fit_keep_last_runs_all_epochs(fake_data):
+    model = _linear()
+    loaders, opt, crit = _setup(0.0, model)  # lr=0: a perda nunca melhora, mas keep_last não para cedo
+    r = engine.fit(model, loaders.train, loaders.val, crit, opt, "cpu", epochs=4, patience=1,
+                   max_batches=1, log=lambda *_: None, keep_last=True)
+    assert len(r["history"]) == 4 and r["best_epoch"] == 4

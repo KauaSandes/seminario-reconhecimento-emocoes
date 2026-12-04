@@ -85,3 +85,9 @@ def test_train_time_from_checkpoint(fake_data, tmp_path):
     assert recs[0]["train_time_s"] == 12.5
     recs, _ = run(tmp_path, make_ckpt(tmp_path), *t)
     assert recs[0]["train_time_s"] == 0.0
+
+
+def test_val_clean_with_tta(fake_data, tmp_path):
+    recs, files = run(tmp_path, make_ckpt(tmp_path), "--tta")
+    validate_record(json.loads(files[0].read_text(encoding="utf-8")))
+    assert recs[0]["method"] == "cnn_scratch_tta" and recs[0]["split"] == "val" and len(files) == 1

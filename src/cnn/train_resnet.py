@@ -40,7 +40,7 @@ def main(argv=None):
     sched = engine.make_scheduler(args.scheduler, opt, args.epochs)
     r = engine.fit(model, loaders.train, loaders.val, criterion, opt, args.device, args.epochs,
                    args.patience, scaler, max_batches=mb, start_epoch=args.head_epochs + 1,
-                   scheduler=sched)
+                   scheduler=sched, keep_last=args.keep_last)
     return engine.finish(args, model, NAME, args.size, loaders, scaler, r["best_epoch"],
                          r["best_val_loss"], history + r["history"], t0)
 
