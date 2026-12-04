@@ -2,6 +2,19 @@
 
 Kauã, 30/11/2026. Branch `cnn/treino-semana4`. **Nada aqui usou o split de teste.** Todos os números são da validação (`PublicTest`, 3.589 imagens).
 
+## Atualização de 03/12: novos modelos finais
+
+Os `*_final.pt` foram trocados pelos da rodada [`melhorias70`](experiments/melhorias70/resumo.md): label smoothing 0,1, random erasing e `--keep-last` (cosine até lr ≈ 0, fica com a última época). Os modelos antigos estão guardados em `checkpoints/semana4/`. Tudo continua no **val**; o teste não foi usado.
+
+| Modelo final | Configuração | Acurácia (val) | F1 macro (val) | F1 do nojo |
+|---|---|---|---|---|
+| ResNet-18 | `--balance sampler --scheduler cosine --label-smoothing 0.1 --erasing 0.5 --epochs 15 --keep-last` | **0,685** (era 0,660) | **0,663** (era 0,641) | 0,61 (era 0,63) |
+| CNN do zero | `--scheduler cosine --label-smoothing 0.1 --erasing 0.25 --epochs 100 --keep-last` | 0,660 (era 0,6325) | 0,551 (era 0,528) | 0,00 |
+
+- **Com TTA (espelhamento, `evaluate --tta`):** a ResNet-18 vai a 0,694 / 0,674. O ensemble das duas ResNets da rodada com a CNN e TTA chega a 0,707 / 0,680, mas não foi adotado como método.
+- **Troca na robustez:** a ResNet-18 nova é melhor na imagem limpa, mas perde de 1 a 6,5 pontos sob as degradações (ruído 10: 0,525 → 0,488; desfoque 5: 0,443 → 0,378; resolução 24: 0,442 → 0,393). A CNN do zero melhorou em quase todas as condições. As figuras e a tabela da seção de robustez já são dos modelos novos (`reports/figures/robustez_val_*`); os números dos modelos antigos ficaram no histórico do git (commit `4f6ceae`).
+- **Grad-CAM e espectros dos filtros** também foram refeitos com os modelos novos. O texto das seções abaixo descreve a rodada de 30/11.
+
 ## Resumo
 
 | Modelo final | Configuração | Acurácia (val) | F1 macro (val) | F1 do nojo |

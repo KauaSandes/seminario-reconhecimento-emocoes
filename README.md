@@ -45,8 +45,8 @@ A **FER-2013** (Goodfellow et al., 2015) tem 35.887 rostos 48×48 em cinza, já 
 | LBP + [PREENCHER: classificador] | B | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] |
 | DCT + [PREENCHER: classificador] | B | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] |
 | [PREENCHER: melhor descritor] + k-NN | B | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] | [PREENCHER] |
-| CNN do zero (48×48) | A | [PREENCHER] | [PREENCHER] | 0,633 | 0,528 | 0,05 ms (GPU) |
-| **ResNet-18 (ImageNet, 224×224)** | A | [PREENCHER] | [PREENCHER] | **0,660** | **0,641** | 0,31 ms (GPU) |
+| CNN do zero (48×48) | A | [PREENCHER] | [PREENCHER] | 0,660 | 0,551 | 0,05 ms (GPU) |
+| **ResNet-18 (ImageNet, 224×224)** | A | [PREENCHER] | [PREENCHER] | **0,685** | **0,663** | 0,28 ms (GPU) |
 
 <img src="reports/figures/robustez_fer2013_test.png" width="480" alt="Robustez">
 
@@ -87,7 +87,7 @@ Na validação, as redes ficam mais de 25 pontos de acurácia acima do melhor cl
 
 | Trabalho | Base | Método | Acurácia reportada | Nosso número comparável |
 |---|---|---|---|---|
-| Goodfellow et al. (2015) | FER-2013 | humanos | ≈ 65% | ResNet-18: [PREENCHER: teste] (val. 66,0%) |
+| Goodfellow et al. (2015) | FER-2013 | humanos | ≈ 65% | ResNet-18: [PREENCHER: teste] (val. 68,5%) |
 | Goodfellow et al. (2015) | FER-2013 (teste) | vencedor da competição | 71,2% [CONFERIR] | ResNet-18: [PREENCHER: teste] |
 | Khaireddin e Chen (2021) | FER-2013 (teste) | VGG ajustada | 73,3% | ResNet-18: [PREENCHER: teste]; CNN do zero: [PREENCHER: teste] |
 | Shan et al. (2009) | Cohn-Kanade (posada, controlada) | LBP + SVM | [CONFERIR no artigo] | LBP + [PREENCHER] na FER-2013: [PREENCHER] |
